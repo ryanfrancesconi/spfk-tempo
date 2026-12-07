@@ -32,6 +32,15 @@ let shifted = try await TimePitchRenderer.render(
 )
 ```
 
+## Concurrency
+
+Swift 6 language mode with strict concurrency checking. `BpmAnalysis` is an actor: `process()`
+scans in a task of its own, passes cancellation of the calling task on to it, and then throws
+`CancellationError`. `BpmDetection` is a class that is not `Sendable`, so keep each instance in
+one task. `TimePitchRenderer.render` is `@concurrent` and runs off the caller's actor. In the C
+kernel, the settings and reset calls are atomic and safe from any thread; the processing calls
+belong to the render thread alone.
+
 ## Notes
 
 - Tempo is ambiguous by an octave: a track at 140 BPM is also a track at 70. The result is chosen
