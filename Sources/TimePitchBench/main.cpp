@@ -51,7 +51,7 @@ void measureExactness() {
     for (double sr : kSampleRates) {
         Kernel k(2, sr, 0, TimePitchKernelQualityBest, false);
         for (double rate : kRates) {
-            TimePitchKernelSetTargets(k.ref, rate, 1);
+            timePitchKernelSetTargets(k.ref, rate, 1);
             for (int64_t n : lengths) {
                 const Audio src = noise(2, n, sr, uint32_t(n));
                 Audio out;
@@ -62,10 +62,10 @@ void measureExactness() {
                 if (n >= 48000 && rms(out.channels[0], out.frames() * 9 / 10) < 0.05) ++silent;
             }
             // A wrong count is refused.
-            Audio src = noise(2, 1000, sr), wrong = Audio::silence(2, TimePitchOutputFrameCount(1000, rate) + 1, sr);
+            Audio src = noise(2, 1000, sr), wrong = Audio::silence(2, timePitchOutputFrameCount(1000, rate) + 1, sr);
             const auto ip = src.readPointers();
             auto op = wrong.writePointers();
-            check(!TimePitchKernelRenderExact(k.ref, ip.data(), 1000, 0, 0, op.data(), wrong.frames()),
+            check(!timePitchKernelRenderExact(k.ref, ip.data(), 1000, 0, 0, op.data(), wrong.frames()),
                   "a wrong output count is refused");
         }
     }
@@ -77,12 +77,12 @@ void measureExactness() {
     std::mt19937 rng(7);
     for (double rate : kRates) {
         Kernel k(1, 48000, 4096, TimePitchKernelQualityBest, true);
-        TimePitchKernelSetTargets(k.ref, rate, 1);
-        TimePitchKernelReset(k.ref);
+        timePitchKernelSetTargets(k.ref, rate, 1);
+        timePitchKernelReset(k.ref);
         int64_t totalOut = 0, totalIn = 0;
         for (int b = 0; b < 2000; ++b) {
             const uint32_t n = 1 + rng() % 1024;
-            totalIn += TimePitchKernelInputFramesNeeded(k.ref, n);
+            totalIn += timePitchKernelInputFramesNeeded(k.ref, n);
             totalOut += n;
         }
         ++liveCases;
@@ -110,7 +110,7 @@ void measureAlignment() {
     for (double sr : {48000.0, 192000.0}) {
         for (double rate : kRates) {
             Kernel k(2, sr, 0, TimePitchKernelQualityBest, false);
-            TimePitchKernelSetTargets(k.ref, rate, 1);
+            timePitchKernelSetTargets(k.ref, rate, 1);
             const int64_t interval = std::llround(sr * 0.03);
             std::vector<double> times;
             const Audio src = clickTrack(sr, 4, 0.13, 0.25, times);
@@ -155,7 +155,7 @@ void measureIdentity(const Audio &fixture) {
 
     for (bool split : {false, true}) {
         Kernel live(fixture.channelCount(), sr, 512, TimePitchKernelQualityBest, split);
-        const int64_t lag = std::llround(TimePitchKernelLatencySeconds(live.ref, 1) * sr);
+        const int64_t lag = std::llround(timePitchKernelLatencySeconds(live.ref, 1) * sr);
         const Audio out = renderLive(live.ref, fixture, fixture.frames() + lag, 512);
         std::printf("  live 512-frame blocks, split %-3s: %.1f dB after %lld frames latency\n", split ? "on" : "off",
                     nullDB(out, fixture, 0, fixture.frames(), lag), lag);
@@ -172,17 +172,17 @@ void measureLatency() {
         for (bool split : {false, true})
             for (double rate : {0.5, 1.0, 2.0}) {
                 Kernel k(1, sr, 512, TimePitchKernelQualityBest, split);
-                TimePitchKernelSetTargets(k.ref, rate, 1);
-                TimePitchKernelReset(k.ref);
+                timePitchKernelSetTargets(k.ref, rate, 1);
+                timePitchKernelReset(k.ref);
                 const int64_t at = int64_t(sr / 2);
                 Audio src = Audio::silence(1, int64_t(sr * 2), sr);
                 src.channels[0][size_t(at)] = 1;
-                const double L = TimePitchKernelLatencySeconds(k.ref, rate);
+                const double L = timePitchKernelLatencySeconds(k.ref, rate);
                 const int64_t predicted = std::llround(double(at) / rate + L * sr);
                 const Audio out = renderLive(k.ref, src, int64_t(sr * 2 / rate), 512);
                 const int64_t measured = peakIndex(out, 0, out.frames());
                 std::printf("  %-8.0f %-6s %-5.1f %-8d %-8d %-12lld %-12lld %.2f\n", sr, split ? "on" : "off", rate,
-                            TimePitchKernelInputLatencyFrames(k.ref), TimePitchKernelOutputLatencyFrames(k.ref),
+                            timePitchKernelInputLatencyFrames(k.ref), timePitchKernelOutputLatencyFrames(k.ref),
                             predicted, measured, L * 1000);
                 check(std::llabs(measured - predicted) <= 2, "impulse heard at L(r)");
             }
@@ -199,19 +199,19 @@ void measureCPU() {
             for (auto q : {TimePitchKernelQualityBest, TimePitchKernelQualityEfficient})
                 for (double rate : {0.5, 1.0, 2.0}) {
                     Kernel k(ch, sr, 512, q, true);
-                    TimePitchKernelSetTargets(k.ref, rate, 1);
-                    TimePitchKernelReset(k.ref);
+                    timePitchKernelSetTargets(k.ref, rate, 1);
+                    timePitchKernelReset(k.ref);
                     const Audio src = noise(ch, int64_t(sr * 20 * kTimePitchMaxRate) + 1024, sr);
                     Audio out = Audio::silence(ch, 512, sr);
                     const int64_t blocks = int64_t(sr * 20 / 512);
                     int64_t read = 0;
                     double total = 0, worst = 0;
                     for (int64_t b = 0; b < blocks; ++b) {
-                        const uint32_t need = TimePitchKernelInputFramesNeeded(k.ref, 512);
+                        const uint32_t need = timePitchKernelInputFramesNeeded(k.ref, 512);
                         const auto ip = src.readPointers(read);
                         auto op = out.writePointers();
                         const auto t0 = std::chrono::steady_clock::now();
-                        TimePitchKernelProcess(k.ref, ip.data(), need, op.data(), 512);
+                        timePitchKernelProcess(k.ref, ip.data(), need, op.data(), 512);
                         const double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
                         total += dt, worst = std::max(worst, dt);
                         read += need;
@@ -225,7 +225,7 @@ void measureCPU() {
     for (auto q : {TimePitchKernelQualityBest, TimePitchKernelQualityEfficient})
         for (double rate : {0.5, 1.0, 2.0}) {
             Kernel k(2, 48000, 0, q, false);
-            TimePitchKernelSetTargets(k.ref, rate, 1);
+            timePitchKernelSetTargets(k.ref, rate, 1);
             const Audio src = noise(2, 48000 * 20, 48000);
             Audio out;
             const auto t0 = std::chrono::steady_clock::now();
@@ -266,16 +266,16 @@ void measureAllocations() {
                 alloc::counting = true;
                 for (int b = 0; b < 4000; ++b) {
                     switch (b % 400) {
-                    case 50: TimePitchKernelSetTargets(k.ref, 0.5 + (b % 7) * 0.25, std::pow(2, (b % 5 - 2) / 12.0)); break;
-                    case 100: TimePitchKernelSetTimbre(k.ref, 8000, 0, true, 0); break;
-                    case 150: TimePitchKernelSetTimbre(k.ref, 4000, 3, true, 200); break;
-                    case 200: TimePitchKernelSetTimbre(k.ref, 0, -4, false, 0); break;
-                    case 250: TimePitchKernelReset(k.ref); break;
-                    case 300: TimePitchKernelSetTargets(k.ref, 2, 0.5); break;
-                    case 350: TimePitchKernelSetTimbre(k.ref, 0, 0, false, 0); break;
+                    case 50: timePitchKernelSetTargets(k.ref, 0.5 + (b % 7) * 0.25, std::pow(2, (b % 5 - 2) / 12.0)); break;
+                    case 100: timePitchKernelSetTimbre(k.ref, 8000, 0, true, 0); break;
+                    case 150: timePitchKernelSetTimbre(k.ref, 4000, 3, true, 200); break;
+                    case 200: timePitchKernelSetTimbre(k.ref, 0, -4, false, 0); break;
+                    case 250: timePitchKernelReset(k.ref); break;
+                    case 300: timePitchKernelSetTargets(k.ref, 2, 0.5); break;
+                    case 350: timePitchKernelSetTimbre(k.ref, 0, 0, false, 0); break;
                     }
-                    const uint32_t need = TimePitchKernelInputFramesNeeded(k.ref, 512);
-                    TimePitchKernelProcess(k.ref, ip.data(), need, op.data(), 512);
+                    const uint32_t need = timePitchKernelInputFramesNeeded(k.ref, 512);
+                    timePitchKernelProcess(k.ref, ip.data(), need, op.data(), 512);
                 }
                 alloc::counting = false;
                 std::printf("  %-6.0f %d ch %-9s: %ld malloc / %ld operator-new allocations in 4000 blocks\n", sr, ch,
@@ -292,12 +292,12 @@ void measureDeterminism(const Audio &fixture) {
         Audio a, b, c;
         {
             Kernel k(fixture.channelCount(), fixture.sampleRate, 0, TimePitchKernelQualityBest, false);
-            TimePitchKernelSetTargets(k.ref, rate, std::pow(2, 3 / 12.0));
+            timePitchKernelSetTargets(k.ref, rate, std::pow(2, 3 / 12.0));
             renderExact(k.ref, fixture, 0, fixture.frames(), rate, a);
             renderExact(k.ref, fixture, 0, fixture.frames(), rate, c);
         }
         Kernel k(fixture.channelCount(), fixture.sampleRate, 0, TimePitchKernelQualityBest, false);
-        TimePitchKernelSetTargets(k.ref, rate, std::pow(2, 3 / 12.0));
+        timePitchKernelSetTargets(k.ref, rate, std::pow(2, 3 / 12.0));
         renderExact(k.ref, fixture, 0, fixture.frames(), rate, b);
         const bool fresh = a.channels == b.channels, reused = a.channels == c.channels;
         std::printf("  rate %.1f, +3 st: fresh kernels %s, same kernel twice %s\n", rate,
@@ -331,7 +331,7 @@ void measureCoherence(const Audio &fixture) {
                  {"+12 st", 1, 12}, {"0.8× +2 st", 0.8, 2}};
     for (auto &cs : cases) {
         Kernel k(2, fixture.sampleRate, 0, TimePitchKernelQualityBest, false);
-        TimePitchKernelSetTargets(k.ref, cs.rate, std::pow(2, cs.semitones / 12));
+        timePitchKernelSetTargets(k.ref, cs.rate, std::pow(2, cs.semitones / 12));
         Audio out;
         renderExact(k.ref, fixture, 0, fixture.frames(), cs.rate, out);
         const Coherence c = coherence(out);
@@ -342,7 +342,7 @@ void measureCoherence(const Audio &fixture) {
     Audio dual = fixture;
     dual.channels[1] = dual.channels[0];
     Kernel k(2, fixture.sampleRate, 0, TimePitchKernelQualityBest, false);
-    TimePitchKernelSetTargets(k.ref, 0.75, std::pow(2, 3 / 12.0));
+    timePitchKernelSetTargets(k.ref, 0.75, std::pow(2, 3 / 12.0));
     Audio out;
     renderExact(k.ref, dual, 0, dual.frames(), 0.75, out);
     float worst = 0;
@@ -356,8 +356,8 @@ void measureCoherence(const Audio &fixture) {
 Audio renderWith(const Audio &src, double rate, double semitones, double tonality, double formantSt, bool correction,
                  double base) {
     Kernel k(src.channelCount(), src.sampleRate, 0, TimePitchKernelQualityBest, false);
-    TimePitchKernelSetTargets(k.ref, rate, std::pow(2, semitones / 12));
-    TimePitchKernelSetTimbre(k.ref, tonality, formantSt, correction, base);
+    timePitchKernelSetTargets(k.ref, rate, std::pow(2, semitones / 12));
+    timePitchKernelSetTimbre(k.ref, tonality, formantSt, correction, base);
     Audio out;
     renderExact(k.ref, src, 0, src.frames(), rate, out);
     return out;

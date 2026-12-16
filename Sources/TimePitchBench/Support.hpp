@@ -168,8 +168,8 @@ inline int64_t peakIndex(const Audio &a, int64_t from, int64_t to) {
 struct Kernel {
     TimePitchKernelRef ref;
     Kernel(int ch, double sr, uint32_t maxFrames, TimePitchKernelQuality q, bool live)
-        : ref(TimePitchKernelCreate(uint32_t(ch), sr, maxFrames, q, live)) {}
-    ~Kernel() { TimePitchKernelDestroy(ref); }
+        : ref(timePitchKernelCreate(uint32_t(ch), sr, maxFrames, q, live)) {}
+    ~Kernel() { timePitchKernelDestroy(ref); }
     Kernel(const Kernel &) = delete;
     Kernel &operator=(const Kernel &) = delete;
 };
@@ -177,10 +177,10 @@ struct Kernel {
 /// An offline render of `material` frames starting at `start`, using every frame of `source` around it as context.
 inline bool renderExact(TimePitchKernelRef k, const Audio &source, int64_t start, int64_t material, double rate,
                         Audio &out) {
-    out = Audio::silence(source.channelCount(), TimePitchOutputFrameCount(material, rate), source.sampleRate);
+    out = Audio::silence(source.channelCount(), timePitchOutputFrameCount(material, rate), source.sampleRate);
     const auto in = source.readPointers(start);
     auto o = out.writePointers();
-    return TimePitchKernelRenderExact(k, in.data(), material, start, source.frames() - start - material, o.data(),
+    return timePitchKernelRenderExact(k, in.data(), material, start, source.frames() - start - material, o.data(),
                                       out.frames());
 }
 
@@ -193,14 +193,14 @@ inline Audio renderLive(TimePitchKernelRef k, const Audio &source, int64_t outpu
     int64_t read = 0;
     for (int64_t written = 0; written < outputFrames; written += block) {
         const uint32_t n = uint32_t(std::min<int64_t>(block, outputFrames - written));
-        const uint32_t need = TimePitchKernelInputFramesNeeded(k, n);
+        const uint32_t need = timePitchKernelInputFramesNeeded(k, n);
         for (int c = 0; c < ch; ++c)
             for (uint32_t i = 0; i < need; ++i)
                 in.channels[c][i] = read + i < source.frames() ? source.channels[c][size_t(read + i)] : 0.f;
         read += need;
         const auto ip = in.readPointers();
         auto op = out.writePointers(written);
-        TimePitchKernelProcess(k, ip.data(), need, op.data(), n);
+        timePitchKernelProcess(k, ip.data(), need, op.data(), n);
     }
     return out;
 }

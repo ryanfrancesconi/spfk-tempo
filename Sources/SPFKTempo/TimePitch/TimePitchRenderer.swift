@@ -32,7 +32,7 @@ public enum TimePitchRenderer {
     ) throws -> (pre: Int, post: Int) {
         let kernel = try Kernel(channelCount: channelCount, sampleRate: sampleRate, quality: quality)
         var pre: Int64 = 0, post: Int64 = 0
-        TimePitchKernelContextFrames(kernel.ref, description.rate, &pre, &post)
+        timePitchKernelContextFrames(kernel.ref, description.rate, &pre, &post)
         return (Int(pre), Int(post))
     }
 
@@ -83,15 +83,15 @@ public enum TimePitchRenderer {
         }
 
         let kernel = try Kernel(channelCount: channelCount, sampleRate: format.sampleRate, quality: quality)
-        TimePitchKernelSetTargets(kernel.ref, description.rate, description.transposeFactor)
-        TimePitchKernelSetTimbre(
+        timePitchKernelSetTargets(kernel.ref, description.rate, description.transposeFactor)
+        timePitchKernelSetTimbre(
             kernel.ref, description.tonalityLimitHz, description.formantSemitones,
             description.formantCorrection, description.formantBaseHz
         )
 
         let inputs: [UnsafePointer<Float>?] = (0 ..< channelCount).map { UnsafePointer(input[$0] + material.lowerBound) }
         let outputs: [UnsafeMutablePointer<Float>?] = (0 ..< channelCount).map { outputData[$0] }
-        let rendered = TimePitchKernelRenderExact(
+        let rendered = timePitchKernelRenderExact(
             kernel.ref, inputs, Int64(material.count),
             Int64(material.lowerBound), Int64(Int(buffer.frameLength) - material.upperBound),
             outputs, Int64(outputFrames)
@@ -133,11 +133,11 @@ public enum TimePitchRenderer {
         init(channelCount: Int, sampleRate: Double, quality: TimePitchQuality) throws {
             let kernelQuality: TimePitchKernelQuality = quality == .best ? TimePitchKernelQualityBest : TimePitchKernelQualityEfficient
             guard channelCount > 0,
-                  let ref = TimePitchKernelCreate(UInt32(channelCount), sampleRate, 0, kernelQuality, false)
+                  let ref = timePitchKernelCreate(UInt32(channelCount), sampleRate, 0, kernelQuality, false)
             else { throw RenderError.kernelUnavailable }
             self.ref = ref
         }
 
-        deinit { TimePitchKernelDestroy(ref) }
+        deinit { timePitchKernelDestroy(ref) }
     }
 }

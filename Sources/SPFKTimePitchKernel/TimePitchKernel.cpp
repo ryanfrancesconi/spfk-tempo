@@ -111,11 +111,11 @@ struct TimePitchKernel {
     }
 };
 
-int64_t TimePitchOutputFrameCount(int64_t inputFrames, double rate) {
+int64_t timePitchOutputFrameCount(int64_t inputFrames, double rate) {
     return std::llround(double(inputFrames) / rate);
 }
 
-TimePitchKernelRef TimePitchKernelCreate(uint32_t channels, double sampleRate, uint32_t maxOutputFrames,
+TimePitchKernelRef timePitchKernelCreate(uint32_t channels, double sampleRate, uint32_t maxOutputFrames,
                                          TimePitchKernelQuality quality, bool live) {
     if (channels == 0 || !(sampleRate > 0)) return nullptr;
 
@@ -133,15 +133,15 @@ TimePitchKernelRef TimePitchKernelCreate(uint32_t channels, double sampleRate, u
     return kernel;
 }
 
-void TimePitchKernelDestroy(TimePitchKernelRef kernel) { delete kernel; }
+void timePitchKernelDestroy(TimePitchKernelRef kernel) { delete kernel; }
 
-void TimePitchKernelSetTargets(TimePitchKernelRef kernel, double rate, double transposeFactor) {
+void timePitchKernelSetTargets(TimePitchKernelRef kernel, double rate, double transposeFactor) {
     kernel->targetRate.store(std::clamp(rate, kTimePitchMinRate, kTimePitchMaxRate), std::memory_order_relaxed);
     kernel->transposeFactor.store(transposeFactor, std::memory_order_relaxed);
     kernel->settingsGeneration.fetch_add(1, std::memory_order_release);
 }
 
-void TimePitchKernelSetTimbre(TimePitchKernelRef kernel, double tonalityLimitHz, double formantSemitones,
+void timePitchKernelSetTimbre(TimePitchKernelRef kernel, double tonalityLimitHz, double formantSemitones,
                               bool formantCorrection, double formantBaseHz) {
     kernel->tonalityLimitHz.store(tonalityLimitHz, std::memory_order_relaxed);
     kernel->formantSemitones.store(formantSemitones, std::memory_order_relaxed);
@@ -150,7 +150,7 @@ void TimePitchKernelSetTimbre(TimePitchKernelRef kernel, double tonalityLimitHz,
     kernel->settingsGeneration.fetch_add(1, std::memory_order_release);
 }
 
-uint32_t TimePitchKernelInputFramesNeeded(TimePitchKernelRef kernel, uint32_t outputFrames) {
+uint32_t timePitchKernelInputFramesNeeded(TimePitchKernelRef kernel, uint32_t outputFrames) {
     if (kernel->resetRequested.exchange(false, std::memory_order_acquire)) kernel->resetState();
     kernel->applySettings();
 
@@ -160,7 +160,7 @@ uint32_t TimePitchKernelInputFramesNeeded(TimePitchKernelRef kernel, uint32_t ou
     return uint32_t(frames);
 }
 
-bool TimePitchKernelProcess(TimePitchKernelRef kernel, const float *const *input, uint32_t inputFrames,
+bool timePitchKernelProcess(TimePitchKernelRef kernel, const float *const *input, uint32_t inputFrames,
                             float *const *output, uint32_t outputFrames) {
     if (outputFrames > kernel->maxOutputFrames) return false;
     kernel->stretch.process(input, int(inputFrames), output, int(outputFrames));
@@ -168,17 +168,17 @@ bool TimePitchKernelProcess(TimePitchKernelRef kernel, const float *const *input
     return true;
 }
 
-void TimePitchKernelReset(TimePitchKernelRef kernel) { kernel->resetRequested.store(true, std::memory_order_release); }
+void timePitchKernelReset(TimePitchKernelRef kernel) { kernel->resetRequested.store(true, std::memory_order_release); }
 
-int32_t TimePitchKernelInputLatencyFrames(TimePitchKernelRef kernel) { return kernel->stretch.inputLatency(); }
+int32_t timePitchKernelInputLatencyFrames(TimePitchKernelRef kernel) { return kernel->stretch.inputLatency(); }
 
-int32_t TimePitchKernelOutputLatencyFrames(TimePitchKernelRef kernel) { return kernel->stretch.outputLatency(); }
+int32_t timePitchKernelOutputLatencyFrames(TimePitchKernelRef kernel) { return kernel->stretch.outputLatency(); }
 
-double TimePitchKernelLatencySeconds(TimePitchKernelRef kernel, double rate) {
+double timePitchKernelLatencySeconds(TimePitchKernelRef kernel, double rate) {
     return (kernel->stretch.outputLatency() + kernel->stretch.inputLatency() / rate) / kernel->sampleRate;
 }
 
-int64_t TimePitchKernelSourceFramesConsumed(TimePitchKernelRef kernel) {
+int64_t timePitchKernelSourceFramesConsumed(TimePitchKernelRef kernel) {
     return kernel->sourceFramesConsumed.load(std::memory_order_relaxed);
 }
 
@@ -209,16 +209,16 @@ ExactLayout exactLayout(const Stretch &stretch, double rate) {
 
 } // namespace
 
-void TimePitchKernelContextFrames(TimePitchKernelRef kernel, double rate, int64_t *preContext, int64_t *postContext) {
+void timePitchKernelContextFrames(TimePitchKernelRef kernel, double rate, int64_t *preContext, int64_t *postContext) {
     const ExactLayout layout = exactLayout(kernel->stretch, rate);
     *preContext = std::max<int64_t>(0, kernel->stretch.seekLength() - layout.seekEnd);
     *postContext = layout.materialStart;
 }
 
-bool TimePitchKernelRenderExact(TimePitchKernelRef kernel, const float *const *input, int64_t inputFrames,
+bool timePitchKernelRenderExact(TimePitchKernelRef kernel, const float *const *input, int64_t inputFrames,
                                 int64_t preContext, int64_t postContext, float *const *output, int64_t outputFrames) {
     const double targetRate = kernel->targetRate.load(std::memory_order_relaxed);
-    if (inputFrames < 0 || outputFrames != TimePitchOutputFrameCount(inputFrames, targetRate)) return false;
+    if (inputFrames < 0 || outputFrames != timePitchOutputFrameCount(inputFrames, targetRate)) return false;
     if (outputFrames == 0) return true;
 
     // The exact rate, which the rounding of the output count moves slightly off the target.
