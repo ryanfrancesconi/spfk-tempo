@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import SPFKAudioBase
 import SPFKBase
@@ -32,6 +33,30 @@ class BpmAnalysisFileTests: TestCaseModel {
         let url = TestBundleResources.shared.tabla_wav
         let bpm = try await BpmAnalysis(url: url, options: .init(minimumDuration: 15)).process()
         #expect(bpm?.isMultiple(of: 109, tolerance: bpmTolerance) == true)
+    }
+
+    /// One read of a mono float file can return short, which removes time between the beats and
+    /// raises the tempo.
+    @Test func monoFloatFileKeepsItsTempo() async throws {
+        let sampleRate = 44100.0
+        let expected = 160.0
+        let frameCount = Int(sampleRate * 30)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("clicks-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frameCount)))
+        let data = try #require(buffer.floatChannelData)
+        let beat = sampleRate * 60 / expected
+        for frame in 0 ..< frameCount {
+            let sinceClick = Double(frame).truncatingRemainder(dividingBy: beat)
+            data[0][frame] = Float(exp(-sinceClick / (sampleRate * 0.003)))
+        }
+        buffer.frameLength = buffer.frameCapacity
+        try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
+
+        let bpm = try #require(try await BpmAnalysis(url: url).process())
+        #expect(abs(bpm.rawValue - expected) < 0.5)
     }
 
     /// Pink noise has no rhythmic content - the analyzer should return nil.
