@@ -1,6 +1,6 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-tempo
 
-@preconcurrency import AVFoundation
+import AVFoundation
 import Accelerate
 import Foundation
 import SPFKAudioBase
